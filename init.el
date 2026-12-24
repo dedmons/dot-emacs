@@ -39,7 +39,7 @@
 
 ;; Set custom file location
 (setq custom-file (expand-file-name "custom.el" config-dir))
-(load custom-file)
+(load custom-file 'noerror)
 
 (setq-default indent-tabs-mode nil)   ;; don't use tabs to indent
 (setq-default tab-width 2)            ;; but maintain correct appearance
@@ -50,11 +50,11 @@
 ;; delete the selection with a keypress
 (delete-selection-mode t)
 
-;; store all backup and autosave files in the tmp dir
+;; store all backup and autosave files in the savefiles dir
 (setq backup-directory-alist
-      `((".*" . ,temporary-file-directory)))
+      `((".*" . ,(file-name-as-directory dje-savefile-dir))))
 (setq auto-save-file-name-transforms
-      `((".*" ,temporary-file-directory t)))
+      `((".*" ,(file-name-as-directory dje-savefile-dir) t)))
 
 ;; General UI tweeks
 (setq inhibit-startup-message t)
@@ -85,7 +85,24 @@
       (progn (set-default var value)
              (set-face-attribute 'default nil :height value))))
 
-(set-face-attribute 'default nil :font "Hack" :height dje-face-height)
+;; Use Hack when installed, otherwise fall back to JetBrainsMono
+(defun dje-first-font (&rest names)
+  "Return the first font family in NAMES that is installed, or nil."
+  (seq-find (lambda (name) (find-font (font-spec :family name))) names))
+
+(defun dje-set-fonts ()
+  "Set the default and icon fonts from what is installed."
+  (when (display-graphic-p)
+    (let ((text (dje-first-font "Hack" "JetBrainsMono Nerd Font"))
+          (icons (dje-first-font "Hack Nerd Font Mono" "JetBrainsMono Nerd Font")))
+      (when text
+        (set-face-attribute 'default nil :font text :height dje-face-height))
+      (when icons
+        (setq nerd-icons-font-family icons)))))
+
+(dje-set-fonts)
+;; A daemon has no graphical frame until a client connects
+(add-hook 'server-after-make-frame-hook #'dje-set-fonts)
 
 ;; enable y/n answers
 (fset 'yes-or-no-p 'y-or-n-p)
@@ -178,9 +195,8 @@
   ;; Enable flashing mode-line on errors
   (doom-themes-visual-bell-config))
 
-(use-package nerd-icons
-  :custom
-  (nerd-icons-font-family "Hack Nerd Font Mono"))
+;; The icon font is chosen in `dje-set-fonts'
+(use-package nerd-icons)
 
 ;(use-package all-the-icons
 ;  :if (display-graphic-p))
@@ -223,7 +239,14 @@
   (setq sp-autoskip-closing-pair 'always)
   (setq sp-hybrid-kill-entire-symbol nil)
   (sp-use-paredit-bindings)
-  (show-smartparens-global-mode t))
+  (smartparens-global-mode t)
+  (show-smartparens-global-mode t)
+  :config
+  (require 'smartparens-config))
+
+(use-package ivy
+  :init
+  (ivy-mode t))
 
 (use-package counsel
   :bind (("M-x" . counsel-M-x)
