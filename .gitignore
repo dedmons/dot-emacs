@@ -6,6 +6,7 @@ elpa
 bookmarks
 /projectile-bookmarks.eld
 recentf
+tramp
 
 eln-cache/
 transient/
